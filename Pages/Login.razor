@@ -1,0 +1,58 @@
+@page "/login"
+@inject IAuthService Auth
+@inject SessionState Session
+@inject NavigationManager Nav
+@using ApiNet.DTOs
+
+<RadzenStack AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Center" Style="height: 100vh; background-color: var(--rz-base-background-color);">
+    <RadzenCard Style="width: 100%; max-width: 400px; padding: 2rem;">
+        <RadzenText TextStyle="TextStyle.H4" TextAlign="TextAlign.Center" Style="margin-bottom: 2rem;">Welcome Back</RadzenText>
+        
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">@Error</RadzenAlert>
+        }
+
+        <RadzenTemplateForm Data="@Model" Submit="@(async (LoginModel args) => await HandleLogin())">
+            <RadzenStack Gap="1.5rem">
+                <div>
+                    <RadzenLabel Text="Username or Email" Component="id" Style="display: block; margin-bottom: 0.5rem;" />
+                    <RadzenTextBox Name="id" @bind-Value="Model.Identifier" Style="width: 100%;" Placeholder="Enter your credentials" Required="true" />
+                    <RadzenRequiredValidator Component="id" Text="Username is required" Style="position: absolute" />
+                </div>
+                <div>
+                    <RadzenLabel Text="Password" Component="pwd" Style="display: block; margin-bottom: 0.5rem;" />
+                    <RadzenPassword Name="pwd" @bind-Value="Model.Password" Style="width: 100%;" Placeholder="••••••••" Required="true" />
+                    <RadzenRequiredValidator Component="pwd" Text="Password is required" Style="position: absolute" />
+                </div>
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Sign In" IsBusy="@Loading" BusyText="Signing in..." Style="width: 100%; margin-top: 1rem;" />
+            </RadzenStack>
+        </RadzenTemplateForm>
+        
+        <div class="rz-text-align-center rz-mt-4">
+            Don't have an account? <RadzenLink Path="register" Text="Create one" />
+        </div>
+    </RadzenCard>
+</RadzenStack>
+
+@code {
+    LoginModel Model = new();
+    string? Error;
+    bool Loading;
+
+    async Task HandleLogin()
+    {
+        Loading = true;
+        Error = null;
+        try
+        {
+            var res = await Auth.LoginAsync(new LoginRequest(Model.Identifier!, Model.Password!));
+            await Session.SetAsync(res.Token, res.User);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Loading = false; }
+    }
+
+    class LoginModel { public string? Identifier { get; set; } public string? Password { get; set; } }
+}

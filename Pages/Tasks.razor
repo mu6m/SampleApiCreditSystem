@@ -1,0 +1,99 @@
+@page "/tasks"
+@inject SessionState Session
+@inject ITaskService TaskSvc
+@inject ICreditService CreditSvc
+@inject NavigationManager Nav
+@using ApiNet.DTOs
+
+@if (!Session.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
+
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" Style="margin-bottom: 1.5rem;">
+    <RadzenText TextStyle="TextStyle.H4" Style="margin: 0;">Tasks</RadzenText>
+    <RadzenButton Icon="add" Text="Create Task" Click="CreateTask" />
+</RadzenStack>
+
+@if (Executing)
+{
+    <RadzenCard Style="margin-bottom: 1.5rem; border-left: 4px solid var(--rz-primary);">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" Style="width: 100px; height: 4px;" />
+            <div>
+                <RadzenText TextStyle="TextStyle.Subtitle1" Style="margin: 0;">Executing task...</RadzenText>
+                <RadzenText TextStyle="TextStyle.Caption" Style="margin: 0;">This may take 10-40 seconds</RadzenText>
+            </div>
+        </RadzenStack>
+    </RadzenCard>
+}
+
+<RadzenCard>
+    <RadzenDataGrid Data="@TaskList" TItem="TaskResponse" AllowPaging="true" PageSize="10" AllowSorting="true" AllowFiltering="true">
+        <Columns>
+            <RadzenDataGridColumn TItem="TaskResponse" Property="Id" Title="Task ID" Width="120px">
+                 <Template Context="t">
+                     <span style="font-family: monospace;">@t.Id.ToString().Substring(0, 8)...</span>
+                 </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="TaskResponse" Property="Status" Title="Status">
+                <Template Context="t">
+                     <RadzenBadge BadgeStyle="@GetStatusBadge(t.Status)" Text="@t.Status" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="TaskResponse" Property="Cost" Title="Cost">
+                <Template Context="t">
+                    @(t.Cost?.ToString() ?? "-")
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="TaskResponse" Property="Duration" Title="Duration">
+                <Template Context="t">
+                    @(t.Duration.HasValue ? $"{t.Duration}s" : "-")
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="TaskResponse" Property="CreatedAt" Title="Created">
+                <Template Context="t">
+                    @t.CreatedAt.ToString("MMM dd, HH:mm")
+                </Template>
+            </RadzenDataGridColumn>
+             <RadzenDataGridColumn TItem="TaskResponse" Title="Action" TextAlign="TextAlign.Right" Sortable="false" Filterable="false">
+                <Template Context="t">
+                    @if (t.Status == "Created")
+                    {
+                        <RadzenButton Text="Execute" Size="ButtonSize.Small" Click="@(() => ExecuteTask(t.Id))" Disabled="@Executing" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    List<TaskResponse> TaskList = new();
+    bool Executing;
+
+    protected override async Task OnInitializedAsync() => await LoadTasks();
+    async Task LoadTasks() => TaskList = await TaskSvc.GetTasksAsync(Session.UserId);
+
+    async Task CreateTask()
+    {
+        await TaskSvc.CreateTaskAsync(Session.UserId);
+        await LoadTasks();
+    }
+
+    async Task ExecuteTask(Guid id)
+    {
+        Executing = true;
+        StateHasChanged();
+        await TaskSvc.ExecuteTaskAsync(id, Session.UserId);
+        Session.Credits = await CreditSvc.GetBalanceAsync(Session.UserId);
+        Executing = false;
+        await LoadTasks();
+    }
+
+    BadgeStyle GetStatusBadge(string s) => s switch
+    {
+        "Completed" => BadgeStyle.Success,
+        "Running" => BadgeStyle.Info,
+        "Failed" => BadgeStyle.Danger,
+        "Rejected" => BadgeStyle.Warning,
+        _ => BadgeStyle.Secondary
+    };
+}

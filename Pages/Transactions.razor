@@ -1,0 +1,68 @@
+@page "/transactions"
+@inject SessionState Session
+@inject ICreditService CreditSvc
+@inject NavigationManager Nav
+
+@if (!Session.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
+
+<div style="margin-bottom: 1.5rem;">
+    <p style="color: #64748b; margin: 0;">View your credit history</p>
+</div>
+
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Amount</th>
+                    <th>Type</th>
+                    <th>Task ID</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var tx in TransactionList)
+                {
+                    <tr>
+                        <td class="@(tx.Amount > 0 ? "amount-positive" : "amount-negative")" style="font-size: 1.1rem;">
+                            @(tx.Amount > 0 ? "+" : "")@tx.Amount
+                        </td>
+                        <td><span class="badge @GetTypeBadge(tx.Type)">@tx.Type</span></td>
+                        <td style="font-family: monospace; font-size: 0.85rem; color: #64748b;">
+                            @(tx.TaskId.HasValue ? tx.TaskId.Value.ToString().Substring(0, 8) + "..." : "-")
+                        </td>
+                        <td style="color: #64748b;">@tx.CreatedAt.ToString("MMM dd, yyyy HH:mm")</td>
+                    </tr>
+                }
+                @if (!TransactionList.Any())
+                {
+                    <tr>
+                        <td colspan="4" style="text-align: center; padding: 3rem; color: #64748b;">
+                            <svg width="48" height="48" fill="currentColor" style="opacity: 0.3; margin-bottom: 1rem;" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                            <div>No transactions yet.</div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    List<TransactionResponse> TransactionList = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAuthenticated)
+            TransactionList = await CreditSvc.GetTransactionsAsync(Session.UserId);
+    }
+
+    string GetTypeBadge(string t) => t switch
+    {
+        "Initial" => "badge-info",
+        "AutoGrant" => "badge-success",
+        "TaskExecution" => "badge-warning",
+        "Refund" => "badge-danger",
+        _ => "badge-secondary"
+    };
+}

@@ -1,0 +1,127 @@
+@page "/"
+@inject SessionState Session
+@inject ICreditService CreditSvc
+@inject ITaskService TaskSvc
+@inject NavigationManager Nav
+@using ApiNet.DTOs
+
+@if (!Session.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
+
+<RadzenStack Gap="1.5rem">
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenIcon Icon="account_balance_wallet" Style="font-size: 2.5rem; color: var(--rz-primary-light);" />
+                    <div>
+                        <RadzenText TextStyle="TextStyle.H4" Style="margin: 0;">@Credits</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: var(--rz-text-secondary-color);">Available Credits</RadzenText>
+                    </div>
+                </RadzenStack>
+            </RadzenCard>
+        </div>
+        <div class="col-md-4 mb-3">
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenIcon Icon="task" Style="font-size: 2.5rem; color: var(--rz-success-light);" />
+                    <div>
+                        <RadzenText TextStyle="TextStyle.H4" Style="margin: 0;">@TaskCount</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: var(--rz-text-secondary-color);">Total Tasks</RadzenText>
+                    </div>
+                </RadzenStack>
+            </RadzenCard>
+        </div>
+        <div class="col-md-4 mb-3">
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenIcon Icon="schedule" Style="font-size: 2.5rem; color: var(--rz-warning-light);" />
+                    <div>
+                        <RadzenText TextStyle="TextStyle.H4" Style="margin: 0;">@NextGrant</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: var(--rz-text-secondary-color);">Days Until Next Grant</RadzenText>
+                    </div>
+                </RadzenStack>
+            </RadzenCard>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" Style="margin-bottom: 1rem;">
+                    <RadzenText TextStyle="TextStyle.H6" Style="margin: 0;">Recent Transactions</RadzenText>
+                    <RadzenButton Text="View All" Click='() => Nav.NavigateTo("/transactions")' ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" />
+                </RadzenStack>
+                <RadzenDataGrid Data="@Transactions" TItem="TransactionResponse" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="TransactionResponse" Property="Amount" Title="Amount">
+                            <Template Context="tx">
+                                <span style='color: @(tx.Amount > 0 ? "var(--rz-success)" : "var(--rz-danger)")'>
+                                    @(tx.Amount > 0 ? "+" : "")@tx.Amount
+                                </span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransactionResponse" Property="Type" Title="Type">
+                            <Template Context="tx">
+                                <RadzenBadge BadgeStyle="@GetTypeBadge(tx.Type)" Text="@tx.Type" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TransactionResponse" Property="CreatedAt" Title="Date">
+                            <Template Context="tx">
+                                @tx.CreatedAt.ToString("MMM dd, HH:mm")
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </div>
+        <div class="col-md-4">
+            <RadzenCard>
+                <RadzenText TextStyle="TextStyle.H6" Style="margin-bottom: 1rem;">Quick Actions</RadzenText>
+                <RadzenButton Icon="add" Text="Create New Task" Click="CreateTask" Style="width: 100%; margin-bottom: 0.5rem;" />
+                <RadzenButton Text="View All Tasks" Click='() => Nav.NavigateTo("/tasks")' ButtonStyle="ButtonStyle.Light" Style="width: 100%;" />
+                
+                <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid var(--rz-border-color);" />
+                
+                <RadzenText TextStyle="TextStyle.Overline" Style="color: var(--rz-text-secondary-color);">QUICK STATS</RadzenText>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween">
+                    <RadzenText Body2>Completed</RadzenText>
+                    <RadzenText Body2 Style="font-weight: bold;">@CompletedTasks</RadzenText>
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween">
+                    <RadzenText Body2>Pending</RadzenText>
+                    <RadzenText Body2 Style="font-weight: bold;">@PendingTasks</RadzenText>
+                </RadzenStack>
+            </RadzenCard>
+        </div>
+    </div>
+</RadzenStack>
+
+@code {
+    int Credits, TaskCount, CompletedTasks, PendingTasks, NextGrant = 3;
+    List<TransactionResponse> Transactions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAuthenticated) return;
+        Credits = await CreditSvc.GetBalanceAsync(Session.UserId);
+        var tasks = await TaskSvc.GetTasksAsync(Session.UserId);
+        TaskCount = tasks.Count;
+        CompletedTasks = tasks.Count(t => t.Status == "Completed");
+        PendingTasks = tasks.Count(t => t.Status == "Created");
+        Transactions = (await CreditSvc.GetTransactionsAsync(Session.UserId)).Take(5).ToList();
+    }
+
+    async Task CreateTask()
+    {
+        await TaskSvc.CreateTaskAsync(Session.UserId);
+        Nav.NavigateTo("/tasks");
+    }
+
+    BadgeStyle GetTypeBadge(string t) => t switch
+    {
+        "Initial" => BadgeStyle.Info,
+        "AutoGrant" => BadgeStyle.Success,
+        "TaskExecution" => BadgeStyle.Warning,
+        _ => BadgeStyle.Secondary
+    };
+}

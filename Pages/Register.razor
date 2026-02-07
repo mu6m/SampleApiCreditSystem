@@ -1,0 +1,64 @@
+@page "/register"
+@inject IAuthService Auth
+@inject SessionState Session
+@inject NavigationManager Nav
+@using ApiNet.DTOs
+
+<RadzenStack AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Center" Style="height: 100vh; background-color: var(--rz-base-background-color);">
+    <RadzenCard Style="width: 100%; max-width: 400px; padding: 2rem;">
+        <RadzenText TextStyle="TextStyle.H4" TextAlign="TextAlign.Center" Style="margin-bottom: 2rem;">Create Account</RadzenText>
+        
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">@Error</RadzenAlert>
+        }
+
+        <RadzenTemplateForm Data="@Model" Submit="@(async (RegisterModel args) => await HandleRegister())">
+            <RadzenStack Gap="1.5rem">
+                <div>
+                    <RadzenLabel Text="Username" Component="uname" Style="display: block; margin-bottom: 0.5rem;" />
+                    <RadzenTextBox Name="uname" @bind-Value="Model.Username" Style="width: 100%;" Required="true" />
+                    <RadzenRequiredValidator Component="uname" Text="Username is required" Style="position: absolute" />
+                </div>
+                <div>
+                    <RadzenLabel Text="Email" Component="email" Style="display: block; margin-bottom: 0.5rem;" />
+                    <RadzenTextBox Name="email" @bind-Value="Model.Email" Style="width: 100%;" Required="true" />
+                    <RadzenRequiredValidator Component="email" Text="Email is required" Style="position: absolute" />
+                    <RadzenEmailValidator Component="email" Text="Invalid email format" Style="position: absolute" />
+                </div>
+                <div>
+                    <RadzenLabel Text="Password" Component="pwd" Style="display: block; margin-bottom: 0.5rem;" />
+                    <RadzenPassword Name="pwd" @bind-Value="Model.Password" Style="width: 100%;" Required="true" />
+                    <RadzenRequiredValidator Component="pwd" Text="Password is required" Style="position: absolute" />
+                </div>
+                <RadzenButton ButtonType="ButtonType.Submit" Text="Register" IsBusy="@Loading" BusyText="Creating account..." Style="width: 100%; margin-top: 1rem;" />
+            </RadzenStack>
+        </RadzenTemplateForm>
+        
+        <div class="rz-text-align-center rz-mt-4">
+            Already have an account? <RadzenLink Path="login" Text="Sign in" />
+        </div>
+    </RadzenCard>
+</RadzenStack>
+
+@code {
+    RegisterModel Model = new();
+    string? Error;
+    bool Loading;
+
+    async Task HandleRegister()
+    {
+        Loading = true;
+        Error = null;
+        try
+        {
+            var res = await Auth.RegisterAsync(new RegisterRequest(Model.Email!, Model.Username!, Model.Password!));
+            await Session.SetAsync(res.Token, res.User);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Loading = false; }
+    }
+
+    class RegisterModel { public string? Username { get; set; } public string? Email { get; set; } public string? Password { get; set; } }
+}
