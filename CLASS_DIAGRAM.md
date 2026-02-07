@@ -49,6 +49,16 @@ classDiagram
         +CompleteTaskAsync(Guid) Task
     }
 
+    class CreditGrantJob {
+        +GrantCreditsAsync(Guid)
+    }
+
+    class AppDbContext {
+        +DbSet~User~ Users
+        +DbSet~UserTask~ Tasks
+        +DbSet~CreditTransaction~ CreditTransactions
+    }
+
     class Hangfire {
         +Enqueue()
         +Schedule()
@@ -59,9 +69,17 @@ classDiagram
     User "1" -- "0..*" CreditTransaction : has
     UserTask "1" -- "0..1" CreditTransaction : associated with
     
-    Program ..> Hangfire : configures
+    AppDbContext o-- User : manages
+    AppDbContext o-- UserTask : manages
+    AppDbContext o-- CreditTransaction : manages
+
+    ITaskService ..> AppDbContext : uses
+    IAuthService ..> AppDbContext : uses
+    ICreditService ..> AppDbContext : uses
+    CreditGrantJob ..> AppDbContext : uses
+    
     ITaskService ..> Hangfire : uses
-    Program ..> IAuthService : depends
-    Program ..> ICreditService : depends
-    Program ..> ITaskService : depends
+    CreditGrantJob ..> Hangfire : uses
+    CreditGrantJob ..> User : modifies
+    CreditGrantJob ..> CreditTransaction : creates
 ```

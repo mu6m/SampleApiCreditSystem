@@ -76,7 +76,9 @@ A .NET 8 Web API for managing user credits and tasks.
 - `Data/`: EF Core Context
 
 
-## NOTES
+## TRADEOFFS
 -  should we give the client 10 or 100 credits every 3 days?
 -  email verification?
 -  can you refund the credits in any way?
+-  Hangfire Best solution?
+-  DevExpress Best solution?
